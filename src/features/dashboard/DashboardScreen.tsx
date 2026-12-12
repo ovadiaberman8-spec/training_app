@@ -1,364 +1,345 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { LineChart } from '@/src/components/charts/LineChart';
 import { Card } from '@/src/components/ui/Card';
-import { MacroBar } from '@/src/components/ui/MacroBar';
+import { MacroTiles } from '@/src/components/ui/MacroTiles';
 import { ProgressRing } from '@/src/components/ui/ProgressRing';
-import { QuickAction } from '@/src/components/ui/QuickAction';
 import { Screen } from '@/src/components/ui/Screen';
-import { SectionHeader } from '@/src/components/ui/SectionHeader';
+import { WeekStrip } from '@/src/components/ui/WeekStrip';
 import { useAppData } from '@/src/context/AppDataContext';
-import { greetingForNow, lastNDateKeys, toDateKey, weekDateKeys } from '@/src/lib/dates';
-import { adherencePercent, remainingNutrition, sumFoodEntries } from '@/src/lib/nutrition';
-import { colors, spacing, typography } from '@/src/theme/tokens';
+import { shiftDateKey, toDateKey } from '@/src/lib/dates';
+import { remainingNutrition, sumFoodEntries } from '@/src/lib/nutrition';
+import { colors, radii, spacing, typography } from '@/src/theme/tokens';
+
+const MEAL_EMOJI: Record<string, string> = {
+  breakfast: '🥣',
+  lunch: '🥗',
+  dinner: '🍽️',
+  snacks: '🍎',
+};
 
 export function DashboardScreen() {
   const router = useRouter();
-  const { data } = useAppData();
+  const { data, selectedDate, setSelectedDate } = useAppData();
   const [refreshing, setRefreshing] = useState(false);
-  const today = toDateKey();
+  const date = selectedDate || toDateKey();
+  const dateObj = parseISO(date);
 
-  const todayEntries = data.foodEntries.filter((e) => e.date === today);
-  const totals = sumFoodEntries(todayEntries);
+  const dayEntries = useMemo(
+    () => data.foodEntries.filter((e) => e.date === date),
+    [data.foodEntries, date],
+  );
+  const totals = sumFoodEntries(dayEntries);
   const remaining = remainingNutrition(totals, data.goals);
-  const caloriePct = adherencePercent(totals.calories, data.goals.dailyCalories);
   const overTarget = totals.calories > data.goals.dailyCalories;
+  const consumedProgress = totals.calories / Math.max(data.goals.dailyCalories, 1);
 
-  const weekKeys = weekDateKeys();
-  const completedThisWeek = data.workouts.filter(
-    (w) => w.status === 'completed' && weekKeys.includes(w.date),
-  );
-  const latestWorkout = [...data.workouts]
-    .filter((w) => w.status === 'completed')
-    .sort((a, b) => b.date.localeCompare(a.date))[0];
-
-  const latestWeight = data.measurements[0];
-  const startWeight = data.measurements[data.measurements.length - 1];
-  const targetWeight = data.goals.targetWeightKg;
-  const weightProgress =
-    startWeight && latestWeight && startWeight.weightKg !== targetWeight
-      ? Math.min(
-          1,
-          Math.max(
-            0,
-            (startWeight.weightKg - latestWeight.weightKg) /
-              (startWeight.weightKg - targetWeight),
-          ),
-        )
-      : 0;
-
-  const weightChart = useMemo(
-    () =>
-      [...data.measurements]
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .map((m) => ({
-          label: format(new Date(m.date), 'MMM d'),
-          value: m.weightKg,
-        })),
-    [data.measurements],
-  );
-
-  const calorieHistory = useMemo(() => {
-    const keys = lastNDateKeys(7);
-    return keys.map((key) => {
-      const dayTotal = sumFoodEntries(data.foodEntries.filter((e) => e.date === key));
-      return {
-        label: format(new Date(key), 'EEE'),
-        value: dayTotal.calories || 0,
-      };
-    });
-  }, [data.foodEntries]);
-
-  const workoutFreq = useMemo(() => {
-    const keys = lastNDateKeys(7);
-    return keys.map((key) => ({
-      label: format(new Date(key), 'EEE'),
-      value: data.workouts.filter((w) => w.status === 'completed' && w.date === key).length,
-    }));
-  }, [data.workouts]);
+  const recentMeals = dayEntries.slice(0, 6);
 
   return (
     <Screen
       refreshing={refreshing}
       onRefresh={() => {
         setRefreshing(true);
-        setTimeout(() => setRefreshing(false), 500);
+        setTimeout(() => setRefreshing(false), 400);
       }}
     >
-      <View style={styles.greetingBlock}>
-        <Text style={styles.brand}>Fitness Hub</Text>
-        <Text style={styles.greeting}>
-          {greetingForNow()}, {data.profile.displayName}
-        </Text>
-        <Text style={styles.dateLine}>{format(new Date(), 'EEEE, MMMM d')}</Text>
+      <View style={styles.dateHeader}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.dateTitle}>{format(dateObj, 'MMM d, yyyy')}</Text>
+          <Text style={styles.weekday}>{format(dateObj, 'EEEE')}</Text>
+        </View>
+        <View style={styles.dateActions}>
+          <RoundIcon
+            icon="chevron-back"
+            onPress={() => setSelectedDate(shiftDateKey(date, -1))}
+          />
+          <RoundIcon
+            icon="chevron-forward"
+            onPress={() => setSelectedDate(shiftDateKey(date, 1))}
+          />
+        </View>
       </View>
 
-      <Card style={styles.block}>
-        <View style={styles.calorieRow}>
-          <ProgressRing
-            progress={Math.min(totals.calories / Math.max(data.goals.dailyCalories, 1), 1)}
-            label="Calories"
-            value={`${totals.calories}`}
-            sublabel={`of ${data.goals.dailyCalories} kcal`}
-            overTarget={overTarget}
-          />
-          <View style={styles.calorieStats}>
-            <Stat
-              label="Remaining"
-              value={`${remaining.calories} kcal`}
-              emphasize={!overTarget}
-              warn={overTarget}
-            />
-            <Stat label="Consumed" value={`${caloriePct}%`} />
-            <Stat label="Target" value={`${data.goals.dailyCalories}`} />
-          </View>
-        </View>
-        {overTarget ? (
-          <Text style={styles.overNote}>You are over today's calorie target — that's okay.</Text>
-        ) : null}
-      </Card>
+      <WeekStrip selectedDate={date} onSelect={setSelectedDate} />
 
       <Card style={styles.block}>
-        <SectionHeader title="Macros" />
-        <View style={styles.macroStack}>
-          <MacroBar
-            label="Protein"
-            consumed={totals.proteinG}
-            target={data.goals.proteinG}
-            color={colors.protein}
-          />
-          <MacroBar
-            label="Carbs"
-            consumed={totals.carbsG}
-            target={data.goals.carbsG}
-            color={colors.carbs}
-          />
-          <MacroBar
-            label="Fat"
-            consumed={totals.fatG}
-            target={data.goals.fatG}
-            color={colors.fat}
-          />
-        </View>
-      </Card>
-
-      <Card style={styles.block}>
-        <SectionHeader
-          title="Workouts"
-          actionLabel="See all"
-          onAction={() => router.push('/(tabs)/workouts')}
+        <ProgressRing
+          progress={Math.min(consumedProgress, 1)}
+          value={
+            overTarget
+              ? `${Math.abs(remaining.calories)} kcal`
+              : `${Math.max(remaining.calories, 0)} kcal`
+          }
+          valueHint={overTarget ? 'over target' : 'remaining'}
+          footer={`${totals.calories}/${data.goals.dailyCalories} kcal`}
+          overTarget={overTarget}
         />
-        <View style={styles.statGrid}>
-          <MiniStat
-            label="This week"
-            value={`${completedThisWeek.length}/${data.goals.weeklyWorkouts}`}
-          />
-          <MiniStat
-            label="Last session"
-            value={latestWorkout ? `${latestWorkout.durationMin} min` : '—'}
-          />
-        </View>
-        <Text style={styles.muted}>
-          {latestWorkout
-            ? `Most recent: ${latestWorkout.title}`
-            : 'Log your first workout to see progress here.'}
-        </Text>
       </Card>
 
-      <Card style={styles.block}>
-        <SectionHeader
-          title="Body"
-          actionLabel="Details"
-          onAction={() => router.push('/measurements')}
+      <View style={styles.block}>
+        <MacroTiles
+          items={[
+            {
+              label: 'Protein',
+              valueLabel: `${totals.proteinG}g`,
+              progress: totals.proteinG / Math.max(data.goals.proteinG, 1),
+            },
+            {
+              label: 'Carbs',
+              valueLabel: `${totals.carbsG}g`,
+              progress: totals.carbsG / Math.max(data.goals.carbsG, 1),
+            },
+            {
+              label: 'Fat',
+              valueLabel: `${totals.fatG}g`,
+              progress: totals.fatG / Math.max(data.goals.fatG, 1),
+            },
+          ]}
         />
-        <View style={styles.statGrid}>
-          <MiniStat label="Current" value={latestWeight ? `${latestWeight.weightKg} kg` : '—'} />
-          <MiniStat label="Target" value={`${targetWeight} kg`} />
+      </View>
+
+      <View style={styles.sectionHead}>
+        <View style={styles.sectionIcon}>
+          <Ionicons name="restaurant" size={16} color={colors.primaryDark} />
         </View>
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${weightProgress * 100}%` }]} />
-        </View>
-        <Text style={styles.muted}>
-          {startWeight && latestWeight
-            ? `${(latestWeight.weightKg - startWeight.weightKg).toFixed(1)} kg since start`
-            : 'Record weight to track trend'}
-        </Text>
-      </Card>
+        <Text style={styles.sectionTitle}>Recent Meals</Text>
+        <Pressable onPress={() => router.push('/(tabs)/nutrition')}>
+          <Text style={styles.sectionAction}>See all</Text>
+        </Pressable>
+      </View>
 
-      <Card style={styles.block}>
-        <SectionHeader title="Weight trend" />
-        <LineChart data={weightChart} formatValue={(v) => `${v.toFixed(1)} kg`} />
-      </Card>
+      {recentMeals.length === 0 ? (
+        <Card style={styles.block}>
+          <Text style={styles.empty}>No meals logged for this day yet.</Text>
+          <Pressable style={styles.addMealBtn} onPress={() => router.push('/food/add')}>
+            <Text style={styles.addMealText}>Add food</Text>
+          </Pressable>
+        </Card>
+      ) : (
+        recentMeals.map((meal) => (
+          <Pressable
+            key={meal.id}
+            style={styles.mealCard}
+            onPress={() => router.push('/(tabs)/nutrition')}
+          >
+            <View style={styles.mealThumb}>
+              <Text style={styles.mealEmoji}>{MEAL_EMOJI[meal.meal] ?? '🍱'}</Text>
+            </View>
+            <View style={styles.mealBody}>
+              <View style={styles.mealTop}>
+                <Text style={styles.mealName} numberOfLines={1}>
+                  {meal.name}
+                </Text>
+                <Text style={styles.mealKcal}>{meal.calories} kcal</Text>
+              </View>
+              <Text style={styles.mealMeta}>
+                {meal.meal} · {meal.quantity}
+                {meal.unit}
+              </Text>
+              <Text style={styles.mealMacros}>
+                P {meal.proteinG}g · C {meal.carbsG}g · F {meal.fatG}g
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </Pressable>
+        ))
+      )}
 
-      <Card style={styles.block}>
-        <SectionHeader title="Weekly calories" />
-        <LineChart data={calorieHistory} color={colors.warning} formatValue={(v) => `${v}`} />
-      </Card>
-
-      <Card style={styles.block}>
-        <SectionHeader title="Workout frequency" />
-        <LineChart data={workoutFreq} color={colors.workout} formatValue={(v) => `${v}`} />
-      </Card>
-
-      <Card style={styles.block}>
-        <SectionHeader title="Quick actions" />
-        <View style={styles.actions}>
-          <QuickAction icon="restaurant-outline" label="Add food" onPress={() => router.push('/food/add')} />
-          <QuickAction
-            icon="barbell-outline"
-            label="Log workout"
-            color={colors.workout}
-            onPress={() => router.push('/workout/log')}
-          />
-          <QuickAction
-            icon="scale-outline"
-            label="Weight"
-            color={colors.measure}
-            onPress={() => router.push('/measurements')}
-          />
-          <QuickAction
-            icon="book-outline"
-            label="Diary"
-            color={colors.diary}
-            onPress={() => router.push('/diary')}
-          />
-          <QuickAction
-            icon="calendar-outline"
-            label="Calendar"
-            color={colors.calendar}
-            onPress={() => router.push('/(tabs)/calendar')}
-          />
-        </View>
-      </Card>
+      <View style={styles.quickRow}>
+        <QuickChip
+          label="Workout"
+          icon="barbell-outline"
+          onPress={() => router.push('/workout/log')}
+        />
+        <QuickChip label="Weight" icon="scale-outline" onPress={() => router.push('/measurements')} />
+        <QuickChip label="Diary" icon="book-outline" onPress={() => router.push('/diary')} />
+        <QuickChip
+          label="Calendar"
+          icon="calendar-outline"
+          onPress={() => router.push('/(tabs)/calendar')}
+        />
+      </View>
     </Screen>
   );
 }
 
-function Stat({
-  label,
-  value,
-  emphasize,
-  warn,
+function RoundIcon({
+  icon,
+  onPress,
 }: {
-  label: string;
-  value: string;
-  emphasize?: boolean;
-  warn?: boolean;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  onPress: () => void;
 }) {
   return (
-    <View style={styles.stat}>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text
-        style={[
-          styles.statValue,
-          emphasize && { color: colors.primary },
-          warn && { color: colors.warning },
-        ]}
-      >
-        {value}
-      </Text>
-    </View>
+    <Pressable onPress={onPress} style={styles.roundBtn}>
+      <Ionicons name={icon} size={18} color={colors.primaryDark} />
+    </Pressable>
   );
 }
 
-function MiniStat({ label, value }: { label: string; value: string }) {
+function QuickChip({
+  label,
+  icon,
+  onPress,
+}: {
+  label: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  onPress: () => void;
+}) {
   return (
-    <View style={styles.miniStat}>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text style={styles.miniValue}>{value}</Text>
-    </View>
+    <Pressable onPress={onPress} style={styles.chip}>
+      <Ionicons name={icon} size={16} color={colors.primaryDark} />
+      <Text style={styles.chipText}>{label}</Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  greetingBlock: {
-    marginBottom: spacing.xl,
-    paddingTop: spacing.sm,
+  dateHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: spacing.sm,
   },
-  brand: {
-    ...typography.label,
-    color: colors.primary,
-    textTransform: 'uppercase',
-    marginBottom: 4,
-  },
-  greeting: {
-    ...typography.hero,
+  dateTitle: {
+    ...typography.title,
     color: colors.text,
   },
-  dateLine: {
+  weekday: {
     ...typography.caption,
     color: colors.textSecondary,
-    marginTop: 4,
+    marginTop: 2,
+  },
+  dateActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  roundBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.full,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   block: {
     marginBottom: spacing.lg,
   },
-  calorieRow: {
+  sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.lg,
-  },
-  calorieStats: {
-    flex: 1,
-    gap: spacing.md,
-  },
-  overNote: {
-    ...typography.caption,
-    color: colors.warning,
-    marginTop: spacing.md,
-  },
-  macroStack: {
-    gap: spacing.lg,
-  },
-  statGrid: {
-    flexDirection: 'row',
-    gap: spacing.md,
+    gap: spacing.sm,
     marginBottom: spacing.md,
   },
-  miniStat: {
-    flex: 1,
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: 12,
-    padding: spacing.md,
+  sectionIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: radii.full,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  miniValue: {
+  sectionTitle: {
     ...typography.subtitle,
     color: colors.text,
-    marginTop: 4,
+    flex: 1,
   },
-  muted: {
+  sectionAction: {
+    ...typography.caption,
+    color: colors.primaryDark,
+  },
+  empty: {
     ...typography.caption,
     color: colors.textSecondary,
+    marginBottom: spacing.md,
   },
-  progressTrack: {
-    height: 8,
-    borderRadius: 999,
+  addMealBtn: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.primary,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  addMealText: {
+    ...typography.caption,
+    color: colors.textInverse,
+    fontWeight: '700',
+  },
+  mealCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: spacing.md,
+  },
+  mealThumb: {
+    width: 52,
+    height: 52,
+    borderRadius: radii.md,
     backgroundColor: colors.surfaceMuted,
-    overflow: 'hidden',
-    marginBottom: spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  progressFill: {
-    height: '100%',
-    backgroundColor: colors.measure,
+  mealEmoji: {
+    fontSize: 24,
   },
-  actions: {
+  mealBody: {
+    flex: 1,
+  },
+  mealTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
-  stat: {
-    gap: 2,
-  },
-  statLabel: {
-    ...typography.micro,
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-  },
-  statValue: {
+  mealName: {
     ...typography.bodyBold,
     color: colors.text,
+    flex: 1,
+  },
+  mealKcal: {
+    ...typography.caption,
+    color: colors.primaryDark,
+    fontWeight: '700',
+  },
+  mealMeta: {
+    ...typography.micro,
+    color: colors.textMuted,
+    marginTop: 2,
+    textTransform: 'capitalize',
+  },
+  mealMacros: {
+    ...typography.micro,
+    color: colors.textSecondary,
+    marginTop: 4,
+  },
+  quickRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xl,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  chipText: {
+    ...typography.micro,
+    color: colors.textSecondary,
+    fontWeight: '600',
   },
 });

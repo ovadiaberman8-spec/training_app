@@ -28,10 +28,9 @@ npm install
 npm start
 ```
 
-Then:
+Then open the **mobile web preview** (phone-framed UI):
 
-- Press `w` for web preview in the browser
-- Scan the QR code with **Expo Go** on Android
-- On iOS, use the Camera app to open the Expo project link
+- http://localhost:8081
 
-Make sure your phone and PC are on the same Wi‑Fi. If the QR connection fails, press `s` in the terminal to switch to tunnel mode.
+On desktop, the app renders inside a phone frame automatically.  
+For Expo Go on a real device, scan the QR code from the terminal (`npm start`).

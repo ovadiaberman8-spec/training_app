@@ -27,7 +27,6 @@ const STORAGE_KEY = 'fitness-hub/mock-data/v1';
 
 type AppDataContextValue = {
   data: AppData;
-  ready: boolean;
   selectedDate: string;
   setSelectedDate: (date: string) => void;
   updateProfile: (patch: Partial<Profile>) => void;
@@ -55,32 +54,43 @@ function createId(prefix: string) {
 
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<AppData>(seedData);
-  const [ready, setReady] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
   const [selectedDate, setSelectedDate] = useState(toDateKey());
 
   useEffect(() => {
     let cancelled = false;
+
+    const finish = () => {
+      if (!cancelled) setHydrated(true);
+    };
+
+    // Never block the UI on storage — web SSR/hydration can hang otherwise.
+    const timeout = setTimeout(finish, 300);
+
     (async () => {
       try {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
-        if (raw && !cancelled) {
+        if (!cancelled && raw) {
           setData(JSON.parse(raw) as AppData);
         }
       } catch {
         // Keep seed data on read failure.
       } finally {
-        if (!cancelled) setReady(true);
+        clearTimeout(timeout);
+        finish();
       }
     })();
+
     return () => {
       cancelled = true;
+      clearTimeout(timeout);
     };
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!hydrated) return;
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => undefined);
-  }, [data, ready]);
+  }, [data, hydrated]);
 
   const updateProfile = useCallback((patch: Partial<Profile>) => {
     setData((prev) => ({ ...prev, profile: { ...prev.profile, ...patch } }));
@@ -170,7 +180,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(
     () => ({
       data,
-      ready,
       selectedDate: selectedDate || toDateKey(),
       setSelectedDate,
       updateProfile,
@@ -186,7 +195,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       data,
-      ready,
       selectedDate,
       updateProfile,
       updateGoals,

@@ -18,9 +18,8 @@ export function Card({ style, padded = true, children, ...rest }: Props) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radii.xl,
+    borderWidth: 0,
     ...shadows.card,
   },
   padded: {

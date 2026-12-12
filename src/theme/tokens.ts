@@ -1,35 +1,39 @@
 export const colors = {
-  background: '#F7FAFC',
+  background: '#F4F7F6',
   surface: '#FFFFFF',
-  surfaceMuted: '#F0F5FA',
-  border: '#E4EBF2',
-  borderStrong: '#D0DBE6',
+  surfaceMuted: '#E8F3F0',
+  border: '#DDE8E4',
+  borderStrong: '#C5D6D0',
 
-  text: '#1A2B3C',
-  textSecondary: '#5A6F82',
-  textMuted: '#8A9BB0',
+  text: '#1F2A2E',
+  textSecondary: '#5E6F74',
+  textMuted: '#8A9A9E',
   textInverse: '#FFFFFF',
 
-  primary: '#3B82F6',
-  primarySoft: '#DBEAFE',
-  primaryMuted: '#93C5FD',
-  primaryDark: '#2563EB',
+  // Soft teal from the reference UI
+  primary: '#2EC4B6',
+  primarySoft: '#D8F5F1',
+  primaryMuted: '#7EDDD4',
+  primaryDark: '#1FA89C',
 
-  success: '#10B981',
-  successSoft: '#D1FAE5',
-  warning: '#F59E0B',
-  warningSoft: '#FEF3C7',
-  danger: '#EF4444',
-  dangerSoft: '#FEE2E2',
+  success: '#2EC4B6',
+  successSoft: '#D8F5F1',
+  warning: '#F0A202',
+  warningSoft: '#FFF1D6',
+  danger: '#E4572E',
+  dangerSoft: '#FFE2DA',
 
-  protein: '#3B82F6',
-  carbs: '#22C55E',
-  fat: '#F59E0B',
+  protein: '#2EC4B6',
+  carbs: '#2EC4B6',
+  fat: '#2EC4B6',
 
-  workout: '#6366F1',
-  diary: '#EC4899',
-  measure: '#14B8A6',
-  calendar: '#0EA5E9',
+  workout: '#5B8DEF',
+  diary: '#2EC4B6',
+  measure: '#2EC4B6',
+  calendar: '#2EC4B6',
+
+  phoneBezel: '#E6EEEC',
+  phoneFrame: '#FFFFFF',
 } as const;
 
 export const spacing = {
@@ -43,10 +47,10 @@ export const spacing = {
 } as const;
 
 export const radii = {
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
+  sm: 10,
+  md: 14,
+  lg: 18,
+  xl: 24,
   full: 999,
 } as const;
 
@@ -63,14 +67,14 @@ export const typography = {
 
 export const shadows = {
   card: {
-    shadowColor: '#1A2B3C',
-    shadowOffset: { width: 0, height: 4 },
+    shadowColor: '#1F2A2E',
+    shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.06,
-    shadowRadius: 12,
+    shadowRadius: 16,
     elevation: 3,
   },
   soft: {
-    shadowColor: '#1A2B3C',
+    shadowColor: '#1F2A2E',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 8,
