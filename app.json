@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "training_app",
-    "slug": "training_app",
+    "name": "Fitness Hub",
+    "slug": "fitness-hub",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "trainingapp",
-    "userInterfaceStyle": "automatic",
+    "scheme": "fitnesshub",
+    "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
@@ -21,7 +21,7 @@
     },
     "web": {
       "bundler": "metro",
-      "output": "server",
+      "output": "static",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
